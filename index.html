@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Echo Arena</title>
+<style>
+/* ============================================================
+   SECTION 0: CSS - Global styles, menu styling, neon effects
+   ============================================================ */
+
+/* Reset and base styles */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  color: #fff;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Main canvas fills the viewport */
+canvas {
+  display: block;
+  position: absolute;
+  top: 0; left: 0;
+}
+
+/* Scanline overlay for retro effect */
+#scanlines {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 10;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0,0,0,0.03) 0px,
+    rgba(0,0,0,0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* ---- MENU OVERLAY ---- */
+#menuOverlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, #0a0a1a 0%, #000 70%);
+}
+
+/* Neon title */
+.game-title {
+  font-size: 72px;
+  font-weight: 900;
+  letter-spacing: 12px;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow:
+    0 0 10px #0ff,
+    0 0 20px #0ff,
+    0 0 40px #0ff,
+    0 0 80px #08f,
+    0 0 120px #08f;
+  animation: titleFlicker 3s infinite alternate;
+  margin-bottom: 10px;
+}
+
+.game-subtitle {
+  font-size: 16px;
+  letter-spacing: 6px;
+  color: rgba(0,255,255,0.6);
+  margin-bottom: 40px;
+}
+
+@keyframes titleFlicker {
+  0%, 93%, 95%, 97%, 100% { opacity: 1; }
+  94% { opacity: 0.8; }
+  96% { opacity: 0.9; }
+}
+
+/* Menu buttons */
+.menu-btn {
+  display: block;
+  width: 260px;
+  padding: 14px 0;
+  margin: 8px 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #0ff;
+  background: transparent;
+  border: 2px solid #0ff;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-shadow: 0 0 8px #0ff;
+  box-shadow: 0 0 8px rgba(0,255,255,0.2), inset 0 0 8px rgba(0,255,255,0.1);
+}
+
+.menu-btn:hover {
+  background: rgba(0,255,255,0.15);
+  box-shadow: 0 0 20px rgba(0,255,255,0.5), inset 0 0 20px rgba(0,255,255,0.2);
+  transform: scale(1.05);
+}
+
+.menu-btn:active { transform: scale(0.97); }
+
+/* Settings panel */
+.settings-panel, .howto-panel {
+  display: none;
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(5,5,20,0.95);
+  border: 2px solid #0ff;
+  border-radius: 8px;
+  padding: 30px 40px;
+  z-index: 200;
+  min-width: 340px;
+  box-shadow: 0 0 40px rgba(0,255,255,0.3);
+}
+
+.settings-panel h2, .howto-panel h2 {
+  color: #0ff;
+  text-shadow: 0 0 10px #0ff;
+  margin-bottom: 20px;
+  letter-spacing: 3px;
+}
+
+.settings-panel label {
+  display: block;
+  margin: 12px 0 4px;
+  color: #aaf;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.settings-panel input[type="range"] {
+  width: 100%;
+  accent-color: #0ff;
+}
+
+.settings-panel .close-btn, .howto-panel .close-btn {
+  margin-top: 20px;
+  padding: 8px 24px;
+  background: transparent;
+  border: 1px solid #f0f;
+  color: #f0f;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-shadow: 0 0 6px #f0f;
+}
+
+.settings-panel .close-btn:hover, .howto-panel .close-btn:hover {
+  background: rgba(255,0,255,0.15);
+}
+
+/* How to play panel */
+.howto-panel { max-width: 520px; }
+.howto-panel p {
+  color: #cce;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 10px;
+}
+.howto-panel .key { 
+  display: inline-block;
+  background: rgba(0,255,255,0.15);
+  border: 1px solid #0ff;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: #0ff;
+  margin: 0 2px;
+}
+
+/* Controls display */
+.controls-info {
+  margin-top: 15px;
+  padding: 12px;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(0,255,255,0.3);
+  border-radius: 4px;
+  font-size: 13px;
+  color: #aaf;
+  line-height: 1.8;
+}
+
+/* Checkbox styling */
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.toggle-wrap input[type="checkbox"] {
+  accent-color: #0ff;
+  width: 18px; height: 18px;
+}
+</style>
+</head>
+<body>
+
+<!-- Scanline overlay -->
+<div id="scanlines"></div>
+
+<!-- Main game canvas -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- Menu overlay (shown when not in game) -->
+<div id="menuOverlay">
+  <div class="game-title">ECHO ARENA</div>
+  <div class="game-subtitle">YOUR PAST IS YOUR ENEMY</div>
+  <button class="menu-btn" onclick="startGame(2)">2 PLAYERS</button>
+  <button class="menu-btn" onclick="startGame(3)">3 PLAYERS</button>
+  <button class="menu-btn" onclick="startGame(4)">4 PLAYERS</button>
+  <button class="menu-btn" onclick="showHowTo()">HOW TO PLAY</button>
+  <button class="menu-btn" onclick="showSettings()">SETTINGS</button>
+</div>
+
+<!-- Settings panel -->
+<div class="settings-panel" id="settingsPanel">
+  <h2>SETTINGS</h2>
+  <label>MASTER VOLUME</label>
+  <input type="range" id="volumeSlider" min="0" max="100" value="50">
+  <div class="toggle-wrap">
+    <input type="checkbox" id="shakeToggle" checked>
+    <label for="shakeToggle" style="margin:0;cursor:pointer;">SCREEN SHAKE</label>
+  </div>
+  <button class="close-btn" onclick="hideSettings()">CLOSE</button>
+</div>
+
+<!-- How to play panel -->
+<div class="howto-panel" id="howtoPanel">
+  <h2>HOW TO PLAY</h2>
+  <p><strong style="color:#0ff;">THE ECHO MECHANIC:</strong> Every action you take is recorded. <strong>5 seconds later</strong>, a ghost clone (echo) replays your exact movements. Echoes deal damage on contact! The arena fills with echoes over time, creating increasing chaos.</p>
+  <p><strong style="color:#f0f;">STRATEGY:</strong> Run past enemies intentionally — your echo will hit them 5 seconds later! Dash through echoes to destroy them for bonus points. Last player standing wins!</p>
+  <p><strong style="color:#ff0;">DASH:</strong> Instant 120px burst. Destroys echoes on contact. 1.5s cooldown.</p>
+  <p><strong style="color:#f80;">ATTACK:</strong> Pulse wave ring. 15 damage. 0.8s cooldown.</p>
+  <div class="controls-info" id="controlsInfo">
+    <strong style="color:#0ff;">P1:</strong> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Move &nbsp; <span class="key">F</span> Dash &nbsp; <span class="key">G</span> Attack<br>
+    <strong style="color:#f0f;">P2:</strong> <span class="key">↑</span><span class="key">←</span><span class="key">↓</span><span class="key">→</span> Move &nbsp; <span class="key">,</span> Dash &nbsp; <span class="key">.</span> Attack<br>
+    <strong style="color:#ff0;">P3:</strong> <span class="key">I</span><span class="key">J</span><span class="key">K</span><span class="key">L</span> Move &nbsp; <span class="key">U</span> Dash &nbsp; <span class="key">O</span> Attack<br>
+    <strong style="color:#f80;">P4:</strong> <span class="key">8</span><span class="key">4</span><span class="key">5</span><span class="key">6</span> Move &nbsp; <span class="key">7</span> Dash &nbsp; <span class="key">9</span> Attack (Numpad)
+  </div>
+  <button class="close-btn" onclick="hideHowTo()">CLOSE</button>
+</div>
+
+<script>
+// ============================================================
+// SECTION 1: Canvas and Context Setup
+// ============================================================
+
+/** @type {HTMLCanvasElement} Main game canvas */
+const canvas = document.getElementById('gameCanvas');
+/** @type {CanvasRenderingContext2D} 2D rendering context */
+const ctx = canvas.getContext('2d');
+
+// Resize canvas to fill the window
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ============================================================
+// SECTION 2: Game State Variables
+// ============================================================
+
+/** Arena dimensions and position (centered on screen) */
+const ARENA_W = 900;
+const ARENA_H = 600;
+let arenaX = 0; // computed each frame based on window size
+let arenaY = 0;
+
+/** Neon colors for each player slot (up to 8) */
+const PLAYER_COLORS = [
+  '#00ffff', // P1: cyan
+  '#ff00ff', // P2: pink
+  '#ffff00', // P3: yellow
+  '#ff8800', // P4: orange
+  '#00ff66', // P5: green
+  '#aa00ff', // P6: purple
+  '#ff3333', // P7: red
+  '#ffffff'  // P8: white
+];
+
+/** Player names */
+const PLAYER_NAMES = ['P1','P2','P3','P4','P5','P6','P7','P8'];
+
+/** Player radius */
+const PLAYER_RADIUS = 15;
+
+/** Movement speed in pixels per second */
+const MOVE_SPEED = 200;
+
+/** Dash distance in pixels */
+const DASH_DIST = 120;
+/** Dash duration in seconds */
+const DASH_DUR = 0.1;
+/** Dash cooldown in seconds */
+const DASH_CD = 1.5;
+
+/** Attack pulse speed in pixels per second */
+const PULSE_SPEED = 400;
+/** Attack pulse max radius */
+const PULSE_MAX_R = 80;
+/** Attack cooldown in seconds */
+const ATTACK_CD = 0.8;
+
+/** Echo delay in seconds */
+const ECHO_DELAY = 5.0;
+/** Echo duration in seconds */
+const ECHO_DURATION = 4.0;
+/** Max echoes on screen */
+const MAX_ECHOES = 40;
+/** Snapshot interval in seconds */
+const SNAP_INTERVAL = 0.1;
+/** Max snapshots stored (60 seconds worth) */
+const MAX_SNAPSHOTS = 600;
+
+/** Max particles on screen */
+const MAX_PARTICLES = 500;
+
+/** Starting HP for each player */
+const START_HP = 150;
+
+/** Round time limit in seconds */
+const ROUND_TIME = 120;
+
+/** Wins needed to win the match */
+const WINS_TO_MATCH = 5;
+
+/** Obstacle definitions (relative to arena top-left) */
+const OBSTACLES = [
+  { x: 120, y: 100, w: 80, h: 40 },  // top-left
+  { x: 410, y: 80,  w: 80, h: 40 },  // top-center
+  { x: 700, y: 100, w: 80, h: 40 },  // top-right
+  { x: 120, y: 460, w: 80, h: 40 },  // bottom-left
+  { x: 410, y: 480, w: 80, h: 40 },  // bottom-center
+  { x: 700, y: 460, w: 80, h: 40 }   // bottom-right
+];
+
+/** Keyboard control mappings for up to 4 local players */
+const CONTROLS = [
+  { up:'w', down:'s', left:'a', right:'d', dash:'f', attack:'g' },
+  { up:'ArrowUp', down:'ArrowDown', left:'ArrowLeft', right:'ArrowRight', dash:',', attack:'.' },
+  { up:'i', down:'k', left:'j', right:'l', dash:'u', attack:'o' },
+  { up:'num8', down:'num5', left:'num4', right:'num6', dash:'num7', attack:'num9' }
+];
+
+/** Current game state: 'menu', 'countdown', 'playing', 'roundEnd', 'matchEnd' */
+let gameState = 'menu';
+
+/** Array of Player objects in the current game */
+let players = [];
+
+/** Number of players selected */
+let numPlayers = 2;
+
+/** Array of active Echo objects */
+let echoes = [];
+
+/** Array of active Particle objects */
+let particles = [];
+
+/** Array of active Pulse objects */
+let pulses = [];
+
+/** Array of floating text effects */
+let floatingTexts = [];
+
+/** Round timer (counts down from ROUND_TIME) */
+let roundTimer = ROUND_TIME;
+
+/** Countdown timer for 3-2-1-GO */
+let countdownTimer = 0;
+
+/** Round end display timer */
+let roundEndTimer = 0;
+
+/** Match scores for each player (wins) */
+let matchScores = [0,0,0,0,0,0,0,0];
+
+/** Screen shake intensity */
+let shakeAmount = 0;
+/** Screen shake enabled */
+let shakeEnabled = true;
+
+/** Master volume 0-1 */
+let masterVolume = 0.5;
+
+/** Time tracking for the game loop */
+let lastTime = 0;
+
+/** Grid animation offset */
+let gridOffset = 0;
+
+/** Round number */
+let roundNumber = 0;
+
+// ============================================================
+// SECTION 6: Input Handler
+// Key state tracking for all keyboard controls
+// ============================================================
+
+/** Stores which keys are currently held down */
+const keysDown = {};
+
+// Listen for key presses and releases
+window.addEventListener('keydown', (e) => {
+  // Map numpad keys to our custom identifiers
+  let key = e.key;
+  if (e.code === 'Numpad8') key = 'num8';
+  else if (e.code === 'Numpad5' || e.code === 'Numpad2') key = 'num5';
+  else if (e.code === 'Numpad4') key = 'num4';
+  else if (e.code === 'Numpad6') key = 'num6';
+  else if (e.code === 'Numpad7') key = 'num7';
+  else if (e.code === 'Numpad9') key = 'num9';
+  
+  keysDown[key] = true;
+  e.preventDefault();
+});
+
+window.addEventListener('keyup', (e) => {
+  let key = e.key;
+  if (e.code === 'Numpad8') key = 'num8';
+  else if (e.code === 'Numpad5' || e.code === 'Numpad2') key = 'num5';
+  else if (e.code === 'Numpad4') key = 'num4';
+  else if (e.code === 'Numpad6') key = 'num6';
+  else if (e.code === 'Numpad7') key = 'num7';
+  else if (e.code === 'Numpad9') key = 'num9';
+  
+  keysDown[key] = false;
+});
+
+// ============================================================
+// SECTION 3: Player Class
+// Represents a player circle with position, HP, controls, etc.
+// ============================================================
+
+class Player {
+  /**
+   * @param {number} id - Player index (0-7)
+   * @param {number} x - Starting X position (arena-relative)
+   * @param {number} y - Starting Y position (arena-relative)
+   */
+  constructor(id, x, y) {
+    this.id = id;
+    this.x = x;                     // Position within the arena
+    this.y = y;
+    this.vx = 0;                    // Current velocity x
+    this.vy = 0;                    // Current velocity y
+    this.angle = 0;                 // Facing direction in radians
+    this.color = PLAYER_COLORS[id]; // Neon color
+    this.name = PLAYER_NAMES[id];
+    this.hp = START_HP;             // Current health
+    this.maxHp = START_HP;
+    this.alive = true;
+    this.radius = PLAYER_RADIUS;
+
+    // Dash state
+    this.isDashing = false;         // Currently in a dash?
+    this.dashTimer = 0;             // Time remaining in current dash
+    this.dashCooldown = 0;          // Cooldown timer
+    this.dashDirX = 0;              // Dash direction x
+    this.dashDirY = 0;              // Dash direction y
+    this.dashHitIds = new Set();    // Track what this dash has hit (reset each dash)
+
+    // Attack state
+    this.isAttacking = false;       // Fired a pulse this frame?
+    this.attackCooldown = 0;        // Cooldown timer
+
+    // Standing still penalty
+    this.stillTimer = 0;            // How long player has been stationary
+    this.lastX = x;                 // Position last frame for still detection
+    this.lastY = y;
+
+    // Echo recording: circular buffer of snapshots
+    this.snapshots = new Array(MAX_SNAPSHOTS);
+    this.snapHead = 0;              // Write position in circular buffer
+    this.snapCount = 0;             // Total snapshots written
+    this.snapTimer = 0;             // Timer for snapshot intervals
+    
+    // Scoring
+    this.kills = 0;
+    this.damageDealt = 0;
+    this.echoKills = 0;
+    this.multiHits = 0;
+    this.survivalTime = 0;
+    this.score = 0;
+
+    // Health bar flash timer
+    this.hpFlash = 0;
+
+    // Controls reference
+    this.controls = id < 4 ? CONTROLS[id] : null;
+  }
+
+  /** Record a snapshot of current state for echo playback */
+  recordSnapshot() {
+    this.snapshots[this.snapHead] = {
+      x: this.x,
+      y: this.y,
+      angle: this.angle,
+      isDashing: this.isDashing,
+      isAttacking: this.isAttacking,
+      alive: this.alive
+    };
+    this.snapHead = (this.snapHead + 1) % MAX_SNAPSHOTS;
+    if (this.snapCount < MAX_SNAPSHOTS) this.snapCount++;
+  }
+
+  /** Get a snapshot from N entries ago */
+  getSnapshot(stepsAgo) {
+    if (stepsAgo > this.snapCount) return null;
+    let idx = (this.snapHead - stepsAgo + MAX_SNAPSHOTS) % MAX_SNAPSHOTS;
+    return this.snapshots[idx];
+  }
+
+  /** Process input and update player state */
+  update(dt) {
+    if (!this.alive) return;
+
+    // Decrease cooldowns
+    if (this.dashCooldown > 0) this.dashCooldown -= dt;
+    if (this.attackCooldown > 0) this.attackCooldown -= dt;
+    if (this.hpFlash > 0) this.hpFlash -= dt;
+
+    // Survival time scoring
+    this.survivalTime += dt;
+
+    // If currently dashing, continue the dash
+    if (this.isDashing) {
+      this.dashTimer -= dt;
+      const speed = DASH_DIST / DASH_DUR;
+      this.x += this.dashDirX * speed * dt;
+      this.y += this.dashDirY * speed * dt;
+      if (this.dashTimer <= 0) {
+        this.isDashing = false;
+      }
+      // Spawn dash trail particles
+      if (Math.random() < 0.8) {
+        spawnParticles(this.x + arenaX, this.y + arenaY, this.color, 2, 0.3, 1.5);
+      }
+    } else {
+      // Handle movement input
+      let mx = 0, my = 0;
+      if (this.controls) {
+        if (keysDown[this.controls.left]) mx -= 1;
+        if (keysDown[this.controls.right]) mx += 1;
+        if (keysDown[this.controls.up]) my -= 1;
+        if (keysDown[this.controls.down]) my += 1;
+      }
+
+      // Normalize diagonal movement
+      const len = Math.sqrt(mx * mx + my * my);
+      if (len > 0) {
+        mx /= len;
+        my /= len;
+        this.angle = Math.atan2(my, mx);
+      }
+
+      this.vx = mx * MOVE_SPEED;
+      this.vy = my * MOVE_SPEED;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      // Check dash input
+      if (this.controls && keysDown[this.controls.dash] && this.dashCooldown <= 0) {
+        this.isDashing = true;
+        this.dashTimer = DASH_DUR;
+        this.dashCooldown = DASH_CD;
+        this.dashHitIds = new Set(); // Reset hit tracking for new dash
+        this.dashDirX = Math.cos(this.angle);
+        this.dashDirY = Math.sin(this.angle);
+        playSound('dash');
+        // Spawn dash start particles
+        spawnParticles(this.x + arenaX, this.y + arenaY, this.color, 12, 0.3, 2.5);
+      }
+
+      // Check attack input
+      this.isAttacking = false;
+      if (this.controls && keysDown[this.controls.attack] && this.attackCooldown <= 0) {
+        this.isAttacking = true;
+        this.attackCooldown = ATTACK_CD;
+        // Create a pulse wave
+        pulses.push(new Pulse(this.x, this.y, this.id, false));
+        playSound('pulse');
+      }
+    }
+
+    // Clamp to arena boundaries (with obstacle collision)
+    this.clampToArena();
+
+    // Standing still penalty
+    const moved = Math.abs(this.x - this.lastX) + Math.abs(this.y - this.lastY);
+    if (moved < 2) {
+      this.stillTimer += dt;
+      if (this.stillTimer > 3) {
+        this.takeDamage(2 * dt, -1); // -1 means self/environment damage
+      }
+    } else {
+      this.stillTimer = 0;
+    }
+    this.lastX = this.x;
+    this.lastY = this.y;
+
+    // Record snapshot for echo system
+    this.snapTimer += dt;
+    if (this.snapTimer >= SNAP_INTERVAL) {
+      this.snapTimer -= SNAP_INTERVAL;
+      this.recordSnapshot();
+    }
+
+    // Update score
+    this.score = (this.kills * 100) + this.damageDealt + (this.echoKills * 5)
+      + Math.floor(this.survivalTime) + (this.multiHits * 20);
+  }
+
+  /** Keep player inside arena bounds and out of obstacles */
+  clampToArena() {
+    const r = this.radius;
+    if (this.x < r) this.x = r;
+    if (this.y < r) this.y = r;
+    if (this.x > ARENA_W - r) this.x = ARENA_W - r;
+    if (this.y > ARENA_H - r) this.y = ARENA_H - r;
+
+    // Obstacle collision
+    for (const obs of OBSTACLES) {
+      // Find closest point on rectangle to circle center
+      const cx = Math.max(obs.x, Math.min(this.x, obs.x + obs.w));
+      const cy = Math.max(obs.y, Math.min(this.y, obs.y + obs.h));
+      const dx = this.x - cx;
+      const dy = this.y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < r && dist > 0) {
+        // Push player out
+        const overlap = r - dist;
+        this.x += (dx / dist) * overlap;
+        this.y += (dy / dist) * overlap;
+      } else if (dist === 0) {
+        // Player center is inside obstacle, push to nearest edge
+        const left = this.x - obs.x;
+        const right = (obs.x + obs.w) - this.x;
+        const top = this.y - obs.y;
+        const bottom = (obs.y + obs.h) - this.y;
+        const minD = Math.min(left, right, top, bottom);
+        if (minD === left) this.x = obs.x - r;
+        else if (minD === right) this.x = obs.x + obs.w + r;
+        else if (minD === top) this.y = obs.y - r;
+        else this.y = obs.y + obs.h + r;
+      }
+    }
+  }
+
+  /** Apply damage to this player */
+  takeDamage(amount, attackerId) {
+    if (!this.alive) return;
+    this.hp -= amount;
+    this.hpFlash = 0.15;
+
+    // Screen shake for heavy damage
+    if (amount >= 10 && shakeEnabled) {
+      shakeAmount = Math.min(shakeAmount + amount * 0.4, 15);
+    }
+
+    // Floating damage number
+    if (amount >= 1) {
+      floatingTexts.push({
+        x: this.x + arenaX, y: this.y + arenaY - 25,
+        text: '-' + Math.round(amount),
+        color: '#ff4444',
+        life: 1.0, maxLife: 1.0, size: 16
+      });
+    }
+
+    // Track damage dealt by attacker
+    if (attackerId >= 0 && attackerId < players.length && players[attackerId]) {
+      players[attackerId].damageDealt += Math.round(amount);
+    }
+
+    // Check elimination
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+      this.onEliminated(attackerId);
+    }
+  }
+
+  /** Called when this player is eliminated */
+  onEliminated(killerId) {
+    // Explosion particles
+    spawnParticles(this.x + arenaX, this.y + arenaY, this.color, 60, 1.0, 5);
+    playSound('explode');
+
+    // Credit the killer
+    if (killerId >= 0 && killerId < players.length && players[killerId] && killerId !== this.id) {
+      players[killerId].kills++;
+      // Check comeback
+      if (players[killerId].hp < 30) {
+        showAnnouncement('COMEBACK!', players[killerId].color, 1.5);
+      }
+    }
+
+    // Show eliminated text
+    floatingTexts.push({
+      x: this.x + arenaX, y: this.y + arenaY,
+      text: 'ELIMINATED',
+      color: this.color,
+      life: 2.0, maxLife: 2.0, size: 28
+    });
+  }
+
+  /** Draw the player circle, direction indicator, health bar, cooldowns */
+  draw() {
+    if (!this.alive) return;
+    const sx = this.x + arenaX;
+    const sy = this.y + arenaY;
+
+    // Glow effect
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 20;
+
+    // Player circle
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Direction indicator (small triangle on edge)
+    const tx = sx + Math.cos(this.angle) * (this.radius + 5);
+    const ty = sy + Math.sin(this.angle) * (this.radius + 5);
+    const perpX = Math.cos(this.angle + Math.PI/2) * 4;
+    const perpY = Math.sin(this.angle + Math.PI/2) * 4;
+    ctx.beginPath();
+    ctx.moveTo(tx + Math.cos(this.angle) * 6, ty + Math.sin(this.angle) * 6);
+    ctx.lineTo(tx - perpX, ty - perpY);
+    ctx.lineTo(tx + perpX, ty + perpY);
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Health bar (60px wide, 6px tall, above player)
+    const hbW = 60, hbH = 6;
+    const hbX = sx - hbW/2;
+    const hbY = sy - this.radius - 14;
+    const hpFrac = this.hp / this.maxHp;
+
+    // Background
+    ctx.fillStyle = 'rgba(50,50,50,0.7)';
+    ctx.fillRect(hbX, hbY, hbW, hbH);
+
+    // HP fill (green -> yellow -> red)
+    let hpColor;
+    if (hpFrac > 0.6) hpColor = '#00ff44';
+    else if (hpFrac > 0.3) hpColor = '#ffdd00';
+    else hpColor = '#ff2222';
+
+    ctx.fillStyle = this.hpFlash > 0 ? '#ffffff' : hpColor;
+    ctx.fillRect(hbX, hbY, hbW * hpFrac, hbH);
+
+    // HP bar border
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(hbX, hbY, hbW, hbH);
+
+    // Dash cooldown arc (left side)
+    this.drawCooldownArc(sx - 8, sy + this.radius + 10, this.dashCooldown, DASH_CD, '#00aaff');
+    // Attack cooldown arc (right side)
+    this.drawCooldownArc(sx + 8, sy + this.radius + 10, this.attackCooldown, ATTACK_CD, '#ff44aa');
+  }
+
+  /** Draw a small cooldown arc indicator */
+  drawCooldownArc(cx, cy, current, max, color) {
+    const r = 5;
+    const frac = Math.max(0, 1 - current / max);
+    // Background
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Fill arc
+    if (frac < 1) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + Math.PI * 2 * frac);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      // Ready - full bright
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+}
+
+// ============================================================
+// SECTION 4: Echo Class
+// Ghost clone that replays a player's past actions
+// ============================================================
+
+class Echo {
+  /**
+   * @param {number} playerId - Which player this echo belongs to
+   * @param {Array} snapData - Array of snapshots to replay
+   */
+  constructor(playerId, snapData) {
+    this.playerId = playerId;
+    this.color = PLAYER_COLORS[playerId];
+    this.snapData = snapData;        // Array of snapshot objects to replay
+    this.snapIndex = 0;              // Current playback position
+    this.life = ECHO_DURATION;       // Remaining lifetime
+    this.maxLife = ECHO_DURATION;
+    this.x = snapData[0].x;
+    this.y = snapData[0].y;
+    this.angle = snapData[0].angle;
+    this.radius = PLAYER_RADIUS;
+    this.alive = true;
+    this.flickerTimer = 0;           // For ghostly flicker animation
+    this.playbackTimer = 0;          // Timer to advance through snapshots
+    this.hasAttackedThisSnap = false; // Prevent double-firing pulse per snap
+    this.hitPlayers = new Set();     // Track which players this echo already damaged
+  }
+
+  /** Update echo position by replaying snapshots */
+  update(dt) {
+    if (!this.alive) return;
+
+    this.life -= dt;
+    this.flickerTimer += dt;
+
+    // Fade out at end of life
+    if (this.life <= 0) {
+      this.alive = false;
+      return;
+    }
+
+    // Advance through snapshots
+    this.playbackTimer += dt;
+    if (this.playbackTimer >= SNAP_INTERVAL && this.snapIndex < this.snapData.length - 1) {
+      this.playbackTimer -= SNAP_INTERVAL;
+      this.snapIndex++;
+      this.hasAttackedThisSnap = false;
+    }
+
+    // Read current snapshot
+    const snap = this.snapData[Math.min(this.snapIndex, this.snapData.length - 1)];
+    if (!snap) return;
+
+    // Interpolate position toward snapshot
+    this.x = snap.x;
+    this.y = snap.y;
+    this.angle = snap.angle;
+
+    // If the snapshot had an attack, fire an echo pulse
+    if (snap.isAttacking && !this.hasAttackedThisSnap) {
+      this.hasAttackedThisSnap = true;
+      pulses.push(new Pulse(this.x, this.y, this.playerId, true)); // true = echo pulse
+    }
+  }
+
+  /** Draw the echo as a semi-transparent flickering circle */
+  draw() {
+    if (!this.alive) return;
+    const sx = this.x + arenaX;
+    const sy = this.y + arenaY;
+
+    // Ghostly flicker: vary opacity
+    const flicker = 0.2 + 0.1 * Math.sin(this.flickerTimer * 15);
+    // Fade out near end of life
+    const fadeOut = Math.min(1, this.life / 0.5);
+    const alpha = flicker * fadeOut;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 15;
+
+    // Main circle
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+
+    // Direction indicator
+    const tx = sx + Math.cos(this.angle) * (this.radius + 4);
+    const ty = sy + Math.sin(this.angle) * (this.radius + 4);
+    ctx.beginPath();
+    ctx.arc(tx, ty, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  /** Destroy this echo (e.g., dashed through) */
+  destroy() {
+    this.alive = false;
+    spawnParticles(this.x + arenaX, this.y + arenaY, this.color, 30, 0.5, 3);
+  }
+}
+
+// ============================================================
+// SECTION 5: Pulse Class and Particle System
+// Pulse waves and particle effects
+// ============================================================
+
+/** Pulse wave from an attack */
+class Pulse {
+  /**
+   * @param {number} x - Origin X (arena-relative)
+   * @param {number} y - Origin Y (arena-relative)
+   * @param {number} ownerId - Player who fired this pulse
+   * @param {boolean} isEcho - Whether this was fired by an echo
+   */
+  constructor(x, y, ownerId, isEcho) {
+    this.x = x;
+    this.y = y;
+    this.ownerId = ownerId;
+    this.isEcho = isEcho;
+    this.color = PLAYER_COLORS[ownerId];
+    this.radius = 5;              // Current expanding radius
+    this.maxRadius = PULSE_MAX_R;
+    this.alive = true;
+    this.damage = isEcho ? 10 : 15;
+    this.hitTargets = new Set();   // Track which targets already hit
+  }
+
+  /** Expand the pulse ring outward */
+  update(dt) {
+    if (!this.alive) return;
+    this.radius += PULSE_SPEED * dt;
+    if (this.radius >= this.maxRadius) {
+      this.alive = false;
+    }
+  }
+
+  /** Draw the expanding neon ring */
+  draw() {
+    if (!this.alive) return;
+    const sx = this.x + arenaX;
+    const sy = this.y + arenaY;
+
+    const fadeOut = 1 - (this.radius / this.maxRadius);
+
+    ctx.save();
+    ctx.globalAlpha = fadeOut * 0.8;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(sx, sy, this.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Inner glow ring
+    ctx.globalAlpha = fadeOut * 0.3;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /** Check if a point at (px,py) is within the pulse ring (ring collision) */
+  hitsPoint(px, py, targetRadius) {
+    const dx = px - this.x;
+    const dy = py - this.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    // The pulse is a ring, check if the target overlaps with the ring edge
+    return Math.abs(dist - this.radius) < (targetRadius + 4);
+  }
+
+  /** Check if pulse ring intersects an obstacle (for blocking) */
+  hitsObstacle(obs) {
+    // Check if the expanding ring touches the rectangle
+    const cx = Math.max(obs.x, Math.min(this.x, obs.x + obs.w));
+    const cy = Math.max(obs.y, Math.min(this.y, obs.y + obs.h));
+    const dx = this.x - cx;
+    const dy = this.y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    return dist <= this.radius;
+  }
+}
+
+// ---- Particle System (object pooled) ----
+
+/** Pool of reusable particle objects */
+const particlePool = [];
+for (let i = 0; i < MAX_PARTICLES; i++) {
+  particlePool.push({
+    active: false, x: 0, y: 0, vx: 0, vy: 0,
+    life: 0, maxLife: 0, color: '#fff', size: 2
+  });
+}
+
+/**
+ * Spawn particles at a position
+ * @param {number} x - Screen X
+ * @param {number} y - Screen Y
+ * @param {string} color - Particle color
+ * @param {number} count - Number to spawn
+ * @param {number} lifetime - How long particles last
+ * @param {number} speed - How fast they move outward
+ */
+function spawnParticles(x, y, color, count, lifetime, speed) {
+  let spawned = 0;
+  for (let i = 0; i < particlePool.length && spawned < count; i++) {
+    const p = particlePool[i];
+    if (!p.active) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed * 60;
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.vx = Math.cos(angle) * spd;
+      p.vy = Math.sin(angle) * spd;
+      p.life = lifetime * (0.5 + Math.random() * 0.5);
+      p.maxLife = p.life;
+      p.color = color;
+      p.size = 2 + Math.random() * 2;
+      spawned++;
+    }
+  }
+}
+
+/** Update all active particles */
+function updateParticles(dt) {
+  for (const p of particlePool) {
+    if (!p.active) continue;
+    p.life -= dt;
+    if (p.life <= 0) {
+      p.active = false;
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    // Slow down
+    p.vx *= (1 - 3 * dt);
+    p.vy *= (1 - 3 * dt);
+  }
+}
+
+/** Draw all active particles */
+function drawParticles() {
+  for (const p of particlePool) {
+    if (!p.active) continue;
+    const alpha = p.life / p.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+// ============================================================
+// SECTION 7: Collision Detection Functions
+// Handle player-player, player-echo, pulse collisions
+// ============================================================
+
+/** Check if two circles overlap */
+function circlesOverlap(x1, y1, r1, x2, y2, r2) {
+  const dx = x1 - x2;
+  const dy = y1 - y2;
+  return (dx * dx + dy * dy) < ((r1 + r2) * (r1 + r2));
+}
+
+/** Check if a pulse ring hits an obstacle and should be blocked */
+function pulseBlockedByObstacle(pulse, targetX, targetY) {
+  // Check if there's an obstacle between pulse origin and target
+  for (const obs of OBSTACLES) {
+    // Simple check: is the obstacle between pulse and target?
+    if (lineIntersectsRect(pulse.x, pulse.y, targetX, targetY, obs)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Check if a line segment intersects a rectangle */
+function lineIntersectsRect(x1, y1, x2, y2, rect) {
+  // Simple AABB line intersection
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.sqrt(dx*dx + dy*dy);
+  if (len === 0) return false;
+  
+  // Check if the midpoint of line passes through the rect roughly
+  const steps = Math.ceil(len / 20);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = x1 + dx * t;
+    const py = y1 + dy * t;
+    if (px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ============================================================
+// SECTION 8: Echo Recording and Playback System
+// Spawns echoes from recorded player snapshots
+// ============================================================
+
+/** Timer for echo spawning (checked periodically) */
+let echoSpawnTimer = 0;
+
+/** Spawn echoes from player recordings */
+function updateEchoSystem(dt) {
+  echoSpawnTimer += dt;
+
+  // Every SNAP_INTERVAL, check if we should spawn new echoes
+  if (echoSpawnTimer >= SNAP_INTERVAL) {
+    echoSpawnTimer -= SNAP_INTERVAL;
+
+    const echoDelaySteps = Math.round(ECHO_DELAY / SNAP_INTERVAL); // 50 steps
+    const echoDurationSteps = Math.round(ECHO_DURATION / SNAP_INTERVAL); // 40 steps
+
+    for (const player of players) {
+      // Need enough snapshots recorded (at least echoDelay worth)
+      if (player.snapCount < echoDelaySteps + 1) continue;
+
+      // Get the snapshot from ECHO_DELAY ago
+      const snap = player.getSnapshot(echoDelaySteps);
+      if (!snap || !snap.alive) continue;
+
+      // Only spawn if that snapshot shows meaningful activity
+      // We spawn one echo per snapshot interval at the delay point
+      // But we need to avoid spawning too many - only spawn if this is
+      // a "start" point (every echoDurationSteps interval)
+      const spawnInterval = echoDurationSteps; // spawn new echo every 4 seconds of recording
+      if (player.snapCount % spawnInterval !== 0) continue;
+
+      // Collect the next echoDurationSteps snapshots for playback
+      const snapData = [];
+      for (let i = 0; i < echoDurationSteps; i++) {
+        const s = player.getSnapshot(echoDelaySteps - i);
+        if (s) snapData.push({...s});
+      }
+
+      if (snapData.length < 5) continue;
+
+      // Check echo limit
+      if (echoes.length >= MAX_ECHOES) {
+        // Remove oldest
+        const oldest = echoes.findIndex(e => e.alive);
+        if (oldest >= 0) echoes[oldest].alive = false;
+      }
+
+      // Spawn the echo
+      const echo = new Echo(player.id, snapData);
+      echoes.push(echo);
+      
+      // Spawn flash
+      spawnParticles(snap.x + arenaX, snap.y + arenaY, player.color, 15, 0.4, 2);
+      playSound('echoSpawn');
+    }
+  }
+
+  // Update all echoes
+  for (const echo of echoes) {
+    echo.update(dt);
+  }
+
+  // Clean up dead echoes
+  echoes = echoes.filter(e => e.alive);
+}
+
+// ============================================================
+// SECTION 9: Combat and Damage System
+// Process all damage interactions each frame
+// ============================================================
+
+function updateCombat(dt) {
+  // 1. Player vs Player collision (dashing)
+  for (let i = 0; i < players.length; i++) {
+    const a = players[i];
+    if (!a.alive) continue;
+
+    for (let j = i + 1; j < players.length; j++) {
+      const b = players[j];
+      if (!b.alive) continue;
+
+      if (circlesOverlap(a.x, a.y, a.radius, b.x, b.y, b.radius)) {
+        // If one is dashing, deal dash damage (once per dash)
+        if (a.isDashing && !a.dashHitIds.has('p'+b.id)) {
+          a.dashHitIds.add('p'+b.id);
+          b.takeDamage(10, a.id);
+          a.takeDamage(5, a.id); // self-damage
+          playSound('hit');
+        }
+        if (b.isDashing && !b.dashHitIds.has('p'+a.id)) {
+          b.dashHitIds.add('p'+a.id);
+          a.takeDamage(10, b.id);
+          b.takeDamage(5, b.id);
+          playSound('hit');
+        }
+
+        // Separate overlapping players
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+        const overlap = (a.radius + b.radius) - dist;
+        if (overlap > 0) {
+          a.x -= (dx/dist) * overlap * 0.5;
+          a.y -= (dy/dist) * overlap * 0.5;
+          b.x += (dx/dist) * overlap * 0.5;
+          b.y += (dy/dist) * overlap * 0.5;
+        }
+      }
+    }
+  }
+
+  // 2. Player vs Echo collision
+  for (const player of players) {
+    if (!player.alive) continue;
+    
+    for (const echo of echoes) {
+      if (!echo.alive) continue;
+
+      if (circlesOverlap(player.x, player.y, player.radius, echo.x, echo.y, echo.radius)) {
+        // If player is dashing, destroy the echo and get points
+        if (player.isDashing && !player.dashHitIds.has('e'+echoes.indexOf(echo))) {
+          player.dashHitIds.add('e'+echoes.indexOf(echo));
+          echo.destroy();
+          player.echoKills++;
+          floatingTexts.push({
+            x: echo.x + arenaX, y: echo.y + arenaY - 20,
+            text: '+5', color: '#00ff88',
+            life: 0.8, maxLife: 0.8, size: 14
+          });
+          playSound('echoDestroy');
+        } else if (!echo.hitPlayers.has(player.id)) {
+          // Echo contact damage: 5 damage, once per echo per player
+          echo.hitPlayers.add(player.id);
+          player.takeDamage(5, echo.playerId);
+          playSound('hit');
+        }
+      }
+    }
+  }
+
+  // 3. Pulse wave vs Players and Echoes
+  for (const pulse of pulses) {
+    if (!pulse.alive) continue;
+
+    let hitCount = 0;
+
+    // Pulse vs Players
+    for (const player of players) {
+      if (!player.alive) continue;
+      if (player.id === pulse.ownerId && !pulse.isEcho) continue; // Can't hit yourself with own pulse (but echoes can)
+      
+      const hitKey = 'p' + player.id;
+      if (pulse.hitTargets.has(hitKey)) continue;
+
+      if (pulse.hitsPoint(player.x, player.y, player.radius)) {
+        // Check if blocked by obstacle
+        if (!pulseBlockedByObstacle(pulse, player.x, player.y)) {
+          pulse.hitTargets.add(hitKey);
+          player.takeDamage(pulse.damage, pulse.ownerId);
+          hitCount++;
+          spawnParticles(player.x + arenaX, player.y + arenaY, pulse.color, 10, 0.3, 2);
+          playSound('hit');
+        }
+      }
+    }
+
+    // Pulse vs Echoes (pulses don't damage echoes, only dashing does)
+    // But we still show visual interaction
+
+    // Multi-hit bonus
+    if (hitCount >= 3) {
+      if (pulse.ownerId >= 0 && pulse.ownerId < players.length) {
+        players[pulse.ownerId].multiHits++;
+        showAnnouncement('MULTI HIT!', PLAYER_COLORS[pulse.ownerId], 1.5);
+      }
+    }
+  }
+
+  // Update and clean up pulses
+  for (const pulse of pulses) {
+    pulse.update(dt);
+  }
+  pulses = pulses.filter(p => p.alive);
+}
+
+// ============================================================
+// SECTION 12: Sound System using Web Audio API
+// All sounds are procedurally generated - no external files
+// ============================================================
+
+/** Audio context (created on user interaction) */
+let audioCtx = null;
+
+/** Initialize audio context on first user interaction */
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+
+/** 
+ * Play a procedurally generated sound effect
+ * @param {string} type - Sound type: 'pulse','dash','hit','explode','echoSpawn','echoDestroy','countdown','go','victory','ambience'
+ */
+function playSound(type) {
+  if (!audioCtx || masterVolume <= 0) return;
+  
+  const now = audioCtx.currentTime;
+  const vol = masterVolume;
+
+  switch(type) {
+    case 'pulse': {
+      // Satisfying synth zap
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+      gain.gain.setValueAtTime(0.15 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+      break;
+    }
+    case 'dash': {
+      // Whoosh sound
+      const bufferSize = audioCtx.sampleRate * 0.15;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i/bufferSize);
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 2000;
+      filter.Q.value = 0.5;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.2 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      source.connect(filter).connect(gain).connect(audioCtx.destination);
+      source.start(now);
+      break;
+    }
+    case 'hit': {
+      // Impact thud
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(200, now);
+      osc.frequency.exponentialRampToValueAtTime(60, now + 0.1);
+      gain.gain.setValueAtTime(0.2 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      break;
+    }
+    case 'explode': {
+      // Crackle explosion
+      const bufferSize = audioCtx.sampleRate * 0.5;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i/bufferSize, 2);
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.3 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3000, now);
+      filter.frequency.exponentialRampToValueAtTime(200, now + 0.4);
+      source.connect(filter).connect(gain).connect(audioCtx.destination);
+      source.start(now);
+      // Add a low boom
+      const osc = audioCtx.createOscillator();
+      const g2 = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(80, now);
+      osc.frequency.exponentialRampToValueAtTime(20, now + 0.3);
+      g2.gain.setValueAtTime(0.25 * vol, now);
+      g2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.connect(g2).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+      break;
+    }
+    case 'echoSpawn': {
+      // Soft ghost whoosh
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.exponentialRampToValueAtTime(400, now + 0.2);
+      gain.gain.setValueAtTime(0.06 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+      break;
+    }
+    case 'echoDestroy': {
+      // Glass shatter ping
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1200, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.15);
+      gain.gain.setValueAtTime(0.12 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+      break;
+    }
+    case 'countdown': {
+      // Beep
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.1 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      break;
+    }
+    case 'go': {
+      // Higher pitched GO beep
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 1320;
+      gain.gain.setValueAtTime(0.15 * vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+      break;
+    }
+    case 'victory': {
+      // Victory fanfare - ascending notes
+      [0, 0.15, 0.3, 0.5].forEach((delay, i) => {
+        const freqs = [523, 659, 784, 1047]; // C5 E5 G5 C6
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freqs[i];
+        gain.gain.setValueAtTime(0, now + delay);
+        gain.gain.linearRampToValueAtTime(0.12 * vol, now + delay + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.4);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.4);
+      });
+      break;
+    }
+  }
+}
+
+/** Background ambience oscillator */
+let ambienceOsc = null;
+let ambienceGain = null;
+
+/** Start low background hum */
+function startAmbience() {
+  if (!audioCtx) return;
+  if (ambienceOsc) stopAmbience();
+  ambienceOsc = audioCtx.createOscillator();
+  ambienceGain = audioCtx.createGain();
+  ambienceOsc.type = 'sine';
+  ambienceOsc.frequency.value = 55; // Low A
+  ambienceGain.gain.value = 0.03 * masterVolume;
+  
+  // Add subtle LFO for pulsing
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.frequency.value = 0.5;
+  lfoGain.gain.value = 0.01 * masterVolume;
+  lfo.connect(lfoGain).connect(ambienceGain.gain);
+  lfo.start();
+  
+  ambienceOsc.connect(ambienceGain).connect(audioCtx.destination);
+  ambienceOsc.start();
+}
+
+/** Stop background ambience */
+function stopAmbience() {
+  if (ambienceOsc) {
+    try { ambienceOsc.stop(); } catch(e) {}
+    ambienceOsc = null;
+  }
+}
+
+// ============================================================
+// SECTION 10: Round Manager and Game Flow
+// Controls countdown, round play, round end, match flow
+// ============================================================
+
+/** Announcement text shown center screen */
+let announcement = { text: '', color: '#fff', life: 0, maxLife: 0, size: 40 };
+
+/** Show a center-screen announcement */
+function showAnnouncement(text, color, duration) {
+  announcement = { text, color, life: duration, maxLife: duration, size: 40 };
+}
+
+/** Player spawn positions for different player counts */
+function getSpawnPositions(count) {
+  const positions = [
+    { x: 150, y: ARENA_H / 2 },         // Left
+    { x: ARENA_W - 150, y: ARENA_H / 2 },// Right
+    { x: ARENA_W / 2, y: 100 },          // Top center
+    { x: ARENA_W / 2, y: ARENA_H - 100 },// Bottom center
+    { x: 150, y: 150 },
+    { x: ARENA_W - 150, y: 150 },
+    { x: 150, y: ARENA_H - 150 },
+    { x: ARENA_W - 150, y: ARENA_H - 150 }
+  ];
+  return positions.slice(0, count);
+}
+
+/** Initialize a new round */
+function initRound() {
+  const spawns = getSpawnPositions(numPlayers);
+  players = [];
+  echoes = [];
+  pulses = [];
+  floatingTexts = [];
+  echoSpawnTimer = 0;
+
+  for (let i = 0; i < numPlayers; i++) {
+    players.push(new Player(i, spawns[i].x, spawns[i].y));
+  }
+
+  roundTimer = ROUND_TIME;
+  roundNumber++;
+  
+  // Start countdown
+  gameState = 'countdown';
+  countdownTimer = 3.99; // 3, 2, 1, GO!
+  lastCountdownNum = 4;
+  
+  startAmbience();
+}
+
+/** Track countdown beep state */
+let lastCountdownNum = 4;
+
+/** Update the countdown sequence */
+function updateCountdown(dt) {
+  countdownTimer -= dt;
+  
+  const num = Math.ceil(countdownTimer);
+  if (num < lastCountdownNum && num >= 1) {
+    lastCountdownNum = num;
+    playSound('countdown');
+  }
+  
+  if (countdownTimer <= 0) {
+    gameState = 'playing';
+    playSound('go');
+    showAnnouncement('GO!', '#00ff88', 1.0);
+  }
+}
+
+/** Check if the round should end */
+function checkRoundEnd() {
+  // Count alive players
+  const alive = players.filter(p => p.alive);
+  
+  if (alive.length <= 1 || roundTimer <= 0) {
+    endRound();
+  }
+}
+
+/** End the current round */
+function endRound() {
+  gameState = 'roundEnd';
+  roundEndTimer = 6; // Show results for 6 seconds
+  stopAmbience();
+
+  // Determine winner
+  let winner = null;
+  const alive = players.filter(p => p.alive);
+  
+  if (alive.length === 1) {
+    winner = alive[0];
+  } else if (alive.length > 1) {
+    // Most HP wins
+    alive.sort((a, b) => b.hp - a.hp);
+    if (alive[0].hp > alive[1].hp) {
+      winner = alive[0];
+    } else {
+      // Tied HP - most kills wins
+      alive.sort((a, b) => b.kills - a.kills);
+      winner = alive[0];
+    }
+  } else {
+    // Everyone dead - last eliminated wins (highest survival time)
+    players.sort((a, b) => b.survivalTime - a.survivalTime);
+    winner = players[0];
+  }
+
+  if (winner) {
+    matchScores[winner.id]++;
+    playSound('victory');
+    
+    // Check match win
+    if (matchScores[winner.id] >= WINS_TO_MATCH) {
+      gameState = 'matchEnd';
+      roundEndTimer = 8;
+      // Big particle explosion for match winner
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => {
+          spawnParticles(
+            canvas.width/2 + (Math.random()-0.5) * 300,
+            canvas.height/2 + (Math.random()-0.5) * 200,
+            winner.color, 50, 1.5, 5
+          );
+        }, i * 200);
+      }
+    }
+  }
+
+  // Check echo master achievement
+  for (const p of players) {
+    if (p.echoKills >= 5) {
+      showAnnouncement('ECHO MASTER!', p.color, 2);
+    }
+  }
+}
+
+/** Update round end screen */
+function updateRoundEnd(dt) {
+  roundEndTimer -= dt;
+  if (roundEndTimer <= 0) {
+    if (gameState === 'matchEnd') {
+      // Reset match
+      matchScores = [0,0,0,0,0,0,0,0];
+      roundNumber = 0;
+      gameState = 'menu';
+      document.getElementById('menuOverlay').style.display = 'flex';
+    } else {
+      initRound();
+    }
+  }
+}
+
+// ============================================================
+// SECTION 11: HUD and UI Rendering
+// Draw timer, scores, player info during gameplay
+// ============================================================
+
+/** Draw the in-game HUD */
+function drawHUD() {
+  // Round timer (top center)
+  const timeLeft = Math.max(0, Math.ceil(roundTimer));
+  ctx.font = 'bold 32px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = timeLeft <= 10 ? '#ff4444' : '#ffffff';
+  ctx.shadowColor = timeLeft <= 10 ? '#ff0000' : '#ffffff';
+  ctx.shadowBlur = 10;
+  ctx.fillText(formatTime(timeLeft), canvas.width / 2, 40);
+  ctx.shadowBlur = 0;
+
+  // Round/Match info
+  ctx.font = '12px Arial, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillText('ROUND ' + roundNumber, canvas.width / 2, 58);
+
+  // Match scores bar
+  ctx.font = 'bold 13px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  let scoreX = canvas.width / 2 - (numPlayers - 1) * 60;
+  for (let i = 0; i < numPlayers; i++) {
+    ctx.fillStyle = PLAYER_COLORS[i];
+    ctx.shadowColor = PLAYER_COLORS[i];
+    ctx.shadowBlur = 6;
+    ctx.fillText(PLAYER_NAMES[i] + ': ' + matchScores[i], scoreX, 78);
+    scoreX += 120;
+  }
+  ctx.shadowBlur = 0;
+
+  // Player info panels along top
+  ctx.font = '13px Arial, sans-serif';
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i];
+    const px = 15 + i * (canvas.width / numPlayers);
+    const py = 95;
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = p.alive ? p.color : 'rgba(100,100,100,0.5)';
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = p.alive ? 4 : 0;
+    ctx.fillText(p.name + (p.alive ? '' : ' [DEAD]'), px, py);
+    ctx.shadowBlur = 0;
+    
+    ctx.font = '11px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(200,200,220,0.7)';
+    ctx.fillText('K:' + p.kills + ' HP:' + Math.ceil(p.hp) + ' Score:' + p.score, px, py + 15);
+    ctx.font = '13px Arial, sans-serif';
+  }
+}
+
+/** Format seconds to M:SS */
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/** Draw countdown overlay */
+function drawCountdown() {
+  const num = Math.ceil(countdownTimer);
+  const text = num > 0 ? String(num) : 'GO!';
+  const scale = 1 + (countdownTimer % 1) * 0.3;
+
+  ctx.save();
+  ctx.font = `bold ${80 * scale}px Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = num > 0 ? '#ffffff' : '#00ff88';
+  ctx.shadowColor = num > 0 ? '#ffffff' : '#00ff88';
+  ctx.shadowBlur = 30;
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+/** Draw round end / match end screen */
+function drawRoundEnd() {
+  // Darken background
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Find winner
+  let winner = null;
+  const alive = players.filter(p => p.alive);
+  if (alive.length >= 1) {
+    winner = alive.sort((a, b) => b.hp - a.hp)[0];
+  } else {
+    winner = players.sort((a, b) => b.survivalTime - a.survivalTime)[0];
+  }
+
+  const isMatchEnd = gameState === 'matchEnd';
+  const titleText = isMatchEnd ? 'MATCH WINNER!' : 'ROUND WINNER!';
+
+  ctx.textAlign = 'center';
+
+  // Crown / title
+  ctx.font = 'bold 20px Arial, sans-serif';
+  ctx.fillStyle = '#ffd700';
+  ctx.shadowColor = '#ffd700';
+  ctx.shadowBlur = 15;
+  ctx.fillText('\u2654', canvas.width / 2, canvas.height / 2 - 100);
+  ctx.shadowBlur = 0;
+
+  ctx.font = 'bold 42px Arial, sans-serif';
+  ctx.fillStyle = winner ? winner.color : '#fff';
+  ctx.shadowColor = winner ? winner.color : '#fff';
+  ctx.shadowBlur = 20;
+  ctx.fillText(titleText, canvas.width / 2, canvas.height / 2 - 65);
+  ctx.shadowBlur = 0;
+
+  if (winner) {
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.fillText(winner.name, canvas.width / 2, canvas.height / 2 - 25);
+  }
+
+  // Round summary table
+  ctx.font = '14px Arial, sans-serif';
+  ctx.fillStyle = 'rgba(200,200,220,0.6)';
+  ctx.fillText('NAME     KILLS   DAMAGE   ECHO KILLS   SCORE', canvas.width / 2, canvas.height / 2 + 20);
+
+  ctx.font = '16px Arial, sans-serif';
+  // Sort by score for display
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+  sorted.forEach((p, i) => {
+    const y = canvas.height / 2 + 50 + i * 28;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 4;
+    const line = `${p.name}       ${p.kills}         ${p.damageDealt}          ${p.echoKills}           ${p.score}`;
+    ctx.fillText(line, canvas.width / 2, y);
+    ctx.shadowBlur = 0;
+  });
+}
+
+/** Draw floating text effects (damage numbers, announcements) */
+function drawFloatingTexts(dt) {
+  floatingTexts = floatingTexts.filter(t => t.life > 0);
+  for (const t of floatingTexts) {
+    t.life -= dt;
+    t.y -= 30 * dt; // Float upward
+    const alpha = Math.min(1, t.life / (t.maxLife * 0.3));
+    ctx.globalAlpha = alpha;
+    ctx.font = `bold ${t.size}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = t.color;
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 8;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  // Center announcement
+  if (announcement.life > 0) {
+    announcement.life -= dt;
+    const alpha = Math.min(1, announcement.life / (announcement.maxLife * 0.3));
+    ctx.globalAlpha = alpha;
+    ctx.font = `bold ${announcement.size}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = announcement.color;
+    ctx.shadowColor = announcement.color;
+    ctx.shadowBlur = 20;
+    ctx.fillText(announcement.text, canvas.width / 2, canvas.height / 2 - 30);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ============================================================
+// SECTION 13: Menu and Lobby System
+// Main menu interactions and settings
+// ============================================================
+
+/** Show settings panel */
+function showSettings() {
+  document.getElementById('settingsPanel').style.display = 'block';
+}
+
+/** Hide settings panel */
+function hideSettings() {
+  document.getElementById('settingsPanel').style.display = 'none';
+}
+
+/** Show how to play panel */
+function showHowTo() {
+  document.getElementById('howtoPanel').style.display = 'block';
+}
+
+/** Hide how to play panel */
+function hideHowTo() {
+  document.getElementById('howtoPanel').style.display = 'none';
+}
+
+// Volume slider handler
+document.getElementById('volumeSlider').addEventListener('input', (e) => {
+  masterVolume = parseInt(e.target.value) / 100;
+});
+
+// Screen shake toggle handler
+document.getElementById('shakeToggle').addEventListener('change', (e) => {
+  shakeEnabled = e.target.checked;
+});
+
+/** Start a game with the specified number of players */
+function startGame(count) {
+  initAudio();
+  numPlayers = count;
+  document.getElementById('menuOverlay').style.display = 'none';
+  hideSettings();
+  hideHowTo();
+  initRound();
+}
+
+// ============================================================
+// SECTION 14: Main Game Loop
+// Uses requestAnimationFrame with delta time
+// ============================================================
+
+/** Draw the moving grid background inside the arena */
+function drawArenaBackground() {
+  // Dark arena fill
+  ctx.fillStyle = '#050510';
+  ctx.fillRect(arenaX, arenaY, ARENA_W, ARENA_H);
+
+  // Moving grid pattern
+  ctx.strokeStyle = 'rgba(40, 40, 80, 0.3)';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  const offsetY = gridOffset % gridSize;
+
+  for (let x = 0; x <= ARENA_W; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(arenaX + x, arenaY);
+    ctx.lineTo(arenaX + x, arenaY + ARENA_H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= ARENA_H; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(arenaX, arenaY + y + offsetY);
+    ctx.lineTo(arenaX + ARENA_W, arenaY + y + offsetY);
+    ctx.stroke();
+  }
+}
+
+/** Draw the glowing arena border */
+function drawArenaBorder(time) {
+  const pulse = 0.5 + 0.5 * Math.sin(time * 2);
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + pulse * 0.3})`;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#ffffff';
+  ctx.shadowBlur = 10 + pulse * 8;
+  ctx.strokeRect(arenaX, arenaY, ARENA_W, ARENA_H);
+  ctx.shadowBlur = 0;
+}
+
+/** Draw obstacle blocks */
+function drawObstacles() {
+  for (const obs of OBSTACLES) {
+    ctx.fillStyle = 'rgba(60, 60, 80, 0.6)';
+    ctx.shadowColor = 'rgba(100, 100, 140, 0.5)';
+    ctx.shadowBlur = 8;
+    ctx.fillRect(arenaX + obs.x, arenaY + obs.y, obs.w, obs.h);
+
+    // Border glow
+    ctx.strokeStyle = 'rgba(120, 120, 160, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(arenaX + obs.x, arenaY + obs.y, obs.w, obs.h);
+    ctx.shadowBlur = 0;
+  }
+}
+
+/** Draw demo animation for the menu background */
+let demoTime = 0;
+function drawMenuDemo(dt) {
+  demoTime += dt;
+
+  // Compute arena position
+  arenaX = (canvas.width - ARENA_W) / 2;
+  arenaY = (canvas.height - ARENA_H) / 2;
+
+  // Dark background
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawArenaBackground();
+  drawArenaBorder(demoTime);
+  drawObstacles();
+
+  // Animate two demo circles
+  const cx1 = ARENA_W * 0.3 + Math.sin(demoTime * 0.8) * 100;
+  const cy1 = ARENA_H * 0.5 + Math.cos(demoTime * 0.6) * 80;
+  const cx2 = ARENA_W * 0.7 + Math.sin(demoTime * 0.7 + 2) * 100;
+  const cy2 = ARENA_H * 0.5 + Math.cos(demoTime * 0.5 + 1) * 80;
+
+  // Draw echo ghosts at delayed positions
+  for (let d = 1; d <= 3; d++) {
+    const delay = d * 1.5;
+    const ex1 = ARENA_W * 0.3 + Math.sin((demoTime - delay) * 0.8) * 100;
+    const ey1 = ARENA_H * 0.5 + Math.cos((demoTime - delay) * 0.6) * 80;
+    const flicker = 0.15 + 0.05 * Math.sin(demoTime * 12 + d);
+
+    ctx.globalAlpha = flicker;
+    ctx.beginPath();
+    ctx.arc(arenaX + ex1, arenaY + ey1, PLAYER_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = PLAYER_COLORS[0];
+    ctx.shadowColor = PLAYER_COLORS[0];
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    const ex2 = ARENA_W * 0.7 + Math.sin((demoTime - delay) * 0.7 + 2) * 100;
+    const ey2 = ARENA_H * 0.5 + Math.cos((demoTime - delay) * 0.5 + 1) * 80;
+    ctx.beginPath();
+    ctx.arc(arenaX + ex2, arenaY + ey2, PLAYER_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = PLAYER_COLORS[1];
+    ctx.shadowColor = PLAYER_COLORS[1];
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  // Main demo circles
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = PLAYER_COLORS[0];
+  ctx.beginPath();
+  ctx.arc(arenaX + cx1, arenaY + cy1, PLAYER_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_COLORS[0];
+  ctx.fill();
+
+  ctx.shadowColor = PLAYER_COLORS[1];
+  ctx.beginPath();
+  ctx.arc(arenaX + cx2, arenaY + cy2, PLAYER_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_COLORS[1];
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Occasionally spawn demo pulse
+  if (Math.sin(demoTime * 2) > 0.98) {
+    const pr = ((demoTime * 200) % PULSE_MAX_R);
+    const alpha = 1 - pr / PULSE_MAX_R;
+    ctx.globalAlpha = alpha * 0.5;
+    ctx.beginPath();
+    ctx.arc(arenaX + cx1, arenaY + cy1, pr, 0, Math.PI * 2);
+    ctx.strokeStyle = PLAYER_COLORS[0];
+    ctx.shadowColor = PLAYER_COLORS[0];
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** The main game loop */
+function gameLoop(timestamp) {
+  // Calculate delta time in seconds
+  if (lastTime === 0) lastTime = timestamp;
+  let dt = (timestamp - lastTime) / 1000;
+  lastTime = timestamp;
+
+  // Clamp dt to prevent huge jumps (e.g., tab was backgrounded)
+  if (dt > 0.1) dt = 0.016;
+
+  // Update grid animation
+  gridOffset += dt * 20;
+
+  // Compute arena position (centered)
+  arenaX = (canvas.width - ARENA_W) / 2;
+  arenaY = (canvas.height - ARENA_H) / 2;
+
+  // ---- STATE MACHINE ----
+  if (gameState === 'menu') {
+    drawMenuDemo(dt);
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+
+  // Apply screen shake
+  let shakeX = 0, shakeY = 0;
+  if (shakeAmount > 0) {
+    shakeX = (Math.random() - 0.5) * shakeAmount;
+    shakeY = (Math.random() - 0.5) * shakeAmount;
+    shakeAmount *= (1 - 8 * dt); // Decay shake
+    if (shakeAmount < 0.3) shakeAmount = 0;
+  }
+
+  // ---- CLEAR AND DRAW BACKGROUND ----
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+
+  drawArenaBackground();
+  drawObstacles();
+  drawArenaBorder(timestamp / 1000);
+
+  // ---- UPDATE GAME LOGIC ----
+  if (gameState === 'countdown') {
+    updateCountdown(dt);
+    // Draw players in place during countdown
+    for (const p of players) p.draw();
+    drawCountdown();
+    drawHUD();
+  }
+  else if (gameState === 'playing') {
+    // Update round timer
+    roundTimer -= dt;
+
+    // Update all game systems
+    for (const p of players) p.update(dt);
+    updateEchoSystem(dt);
+    updateCombat(dt);
+    updateParticles(dt);
+
+    // Draw everything
+    // Draw echoes first (behind players)
+    for (const echo of echoes) echo.draw();
+    // Draw pulse waves
+    for (const pulse of pulses) pulse.draw();
+    // Draw players
+    for (const p of players) p.draw();
+    // Draw particles
+    drawParticles();
+    // Draw floating texts
+    drawFloatingTexts(dt);
+    // Draw HUD
+    drawHUD();
+
+    // Check for round end
+    checkRoundEnd();
+  }
+  else if (gameState === 'roundEnd' || gameState === 'matchEnd') {
+    // Still draw the arena
+    for (const echo of echoes) echo.draw();
+    for (const p of players) p.draw();
+    updateParticles(dt);
+    drawParticles();
+    drawRoundEnd();
+    updateRoundEnd(dt);
+  }
+
+  ctx.restore();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Start the game loop
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>
